@@ -394,7 +394,7 @@ window.sendReminder = ()=>{
 
   if(!c.phone) return alert("Phone missing");
 
-  let msg = `🙏 Namaste ${c.name}\nBalance ₹${c.balance}\nKhata Mitra`;
+  let msg = `🙏 Namaste ${c.name}\nBalance ₹${c.balance}\nKHATA MITRA`;
 
   window.open(`https://wa.me/91${c.phone}?text=${encodeURIComponent(msg)}`);
 }
@@ -412,7 +412,7 @@ window.exportPDF = ()=>{
 
   doc.setFontSize(18);
   doc.setTextColor(255,255,255);
-  doc.text("Khata Mitra Ledger",10,15);
+  doc.text("KHATA MITRA Ledger",10,15);
 
   /* CUSTOMER INFO */
   doc.setTextColor(0,0,0);

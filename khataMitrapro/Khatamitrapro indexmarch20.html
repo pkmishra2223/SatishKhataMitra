@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
   <meta name="msvalidate.01" content="6A5216B40BA355ACBFACF5106BAFDD3F" />
-  <title>Khata Mitra Pro 💰</title>
+  <title>KHATA MITRA</title>
   
   <!-- Fonts & Icons -->
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -703,7 +703,7 @@
       <div class="header-top">
         <div class="logo">
           <i class="fas fa-book-open"></i>
-          <h1 id="appTitle">Khata Mitra Pro</h1>
+          <h1 id="appTitle">KHATA MITRA</h1>
         </div>
         <div class="header-actions">
           <div class="lang-toggle">
@@ -1040,7 +1040,7 @@
       });
 
       // Update app title
-      document.getElementById('appTitle').textContent = lang === 'hi' ? 'खाता मित्र प्रो' : 'Khata Mitra Pro';
+      document.getElementById('appTitle').textContent = 'KHATA MITRA';
       
       // Update placeholders
       document.querySelectorAll('input[placeholder]').forEach(input => {
@@ -1627,161 +1627,171 @@
     function exportCustomerPDF() {
       const customerId = document.getElementById('customerDetailModal').getAttribute('data-customer-id');
       const customer = appState.customers.find(c => c.id === customerId);
-      
       if (!customer) return;
-      
+
       const { jsPDF } = window.jspdf;
-      const doc = new jsPDF();
-      
-      // Colors
-      const primaryColor = [106, 27, 154]; // #6a1b9a
-      const successColor = [46, 196, 182]; // #2ec4b6
-      const dangerColor = [229, 57, 53]; // #e53935
-      
-      // Header
-      doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-      doc.rect(0, 0, 210, 40, 'F');
-      
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(22);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Khata Statement', 105, 20, { align: 'center' });
-      
-      // Customer Info
-      doc.setTextColor(0, 0, 0);
-      doc.setFontSize(16);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Customer Details', 20, 55);
-      
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'normal');
-      doc.text(`Name: ${customer.name}`, 20, 65);
-      doc.text(`Phone: ${customer.phone || 'N/A'}`, 20, 72);
-      doc.text(`Address: ${customer.address || 'N/A'}`, 20, 79);
-      
-      // Balance
-      const balanceY = 95;
-      doc.setFillColor(customer.balance >= 0 ? dangerColor[0] : successColor[0], 
-                      customer.balance >= 0 ? dangerColor[1] : successColor[1], 
-                      customer.balance >= 0 ? dangerColor[2] : successColor[2]);
-      doc.roundedRect(20, balanceY - 5, 170, 25, 5, 5, 'F');
-      
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.text(`Current Balance: ₹${Math.abs(customer.balance)} ${customer.balance >= 0 ? '(To Receive)' : '(To Pay)'}`, 105, balanceY + 10, { align: 'center' });
-      
-      // Transactions Table
-      doc.setTextColor(0, 0, 0);
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Transaction History', 20, 135);
-      
-      const transactions = appState.transactions
+      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const margin = 15;
+      const contentWidth = pageWidth - margin * 2;
+
+      const customerTransactions = appState.transactions
         .filter(t => t.customerId === customerId)
-        .sort((a, b) => new Date(b.date) - new Date(a.date));
-      
-      let y = 150;
-      
-      // Table Header
-      doc.setFillColor(240, 240, 240);
-      doc.rect(20, y - 5, 170, 10, 'F');
-      
+        .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+      const totalDebit = customerTransactions
+        .filter(t => t.type === 'udhar')
+        .reduce((sum, t) => sum + t.amount, 0);
+      const totalCredit = customerTransactions
+        .filter(t => t.type === 'jama')
+        .reduce((sum, t) => sum + t.amount, 0);
+      const openingBalance = 0;
+      const statementFrom = customerTransactions.length ? formatDate(customerTransactions[0].date) : formatDate(new Date().toISOString().slice(0, 10));
+      const statementTo = customerTransactions.length ? formatDate(customerTransactions[customerTransactions.length - 1].date) : formatDate(new Date().toISOString().slice(0, 10));
+      const netBalanceLabel = customer.balance >= 0 ? 'Dr' : 'Cr';
+      const netBalanceNote = customer.balance >= 0 ? `${customer.name} will give` : `${customer.name} will take`;
+
+      function formatCurrency(value) {
+        return `₹${Math.abs(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      }
+
+      function addTableHeader(yPos) {
+        doc.setFillColor(240, 240, 240);
+        doc.rect(margin, yPos - 5, contentWidth, 8, 'F');
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(0, 0, 0);
+        doc.text('Date', margin + 2, yPos);
+        doc.text('Details', margin + 30, yPos);
+        doc.text('Debit(-)', margin + 112, yPos, { align: 'right' });
+        doc.text('Credit(+)', margin + 137, yPos, { align: 'right' });
+        doc.text('Balance', margin + 165, yPos, { align: 'right' });
+      }
+
+      function addPageHeader() {
+        doc.addPage();
+        doc.setFontSize(16);
+        doc.setTextColor(0, 0, 0);
+        doc.setFont('helvetica', 'bold');
+        doc.text('Statement Continued', margin, 20);
+        addTableHeader(30);
+      }
+
+      // Header
+      doc.setFillColor(24, 56, 129);
+      doc.rect(0, 0, pageWidth, 32, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(18);
+      doc.setTextColor(255, 255, 255);
+      doc.text('R N TOUR AND TRAVELS', margin, 12);
       doc.setFontSize(10);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Date', 25, y);
-      doc.text('Type', 55, y);
-      doc.text('Description', 85, y);
-      doc.text('Amount', 160, y);
-      
-      y += 10;
-      
-      // Table Rows
-      doc.setFont('helvetica', 'normal');
-      let totalGiven = 0, totalReceived = 0;
-      
-      transactions.forEach((t, index) => {
-        if (y > 270) {
-          doc.addPage();
-          y = 30;
-          
-          // Header on new page
-          doc.setFillColor(240, 240, 240);
-          doc.rect(20, y - 5, 170, 10, 'F');
-          
-          doc.setFont('helvetica', 'bold');
-          doc.text('Date', 25, y);
-          doc.text('Type', 55, y);
-          doc.text('Description', 85, y);
-          doc.text('Amount', 160, y);
-          
-          y += 10;
+      doc.text('KHATA MITRA', margin, 22);
+      doc.setFontSize(9);
+      doc.text(`Phone: ${customer.phone || 'N/A'}`, margin, 28);
+      doc.text(`Period: ${statementFrom} - ${statementTo}`, pageWidth - margin, 12, { align: 'right' });
+      doc.text(`Generated: ${formatDate(new Date().toISOString().slice(0, 10))}`, pageWidth - margin, 20, { align: 'right' });
+
+      // Summary cards
+      const cardWidth = (contentWidth - 10) / 4;
+      const cardHeight = 28;
+      const summaryY = 40;
+      const cards = [
+        { label: 'Opening Balance', value: formatCurrency(openingBalance), detail: `(on ${statementFrom})` },
+        { label: 'Total Debit(-)', value: formatCurrency(totalDebit) },
+        { label: 'Total Credit(+)', value: formatCurrency(totalCredit) },
+        { label: 'Net Balance', value: `${formatCurrency(customer.balance)} ${netBalanceLabel}`, detail: netBalanceNote }
+      ];
+
+      cards.forEach((card, index) => {
+        const x = margin + index * (cardWidth + 3);
+        doc.setFillColor(247, 247, 247);
+        doc.roundedRect(x, summaryY, cardWidth, cardHeight, 3, 3, 'F');
+        doc.setFontSize(8);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(80, 80, 80);
+        doc.text(card.label, x + 2, summaryY + 8);
+        doc.setFontSize(11);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(0, 0, 0);
+        doc.text(card.value, x + 2, summaryY + 18);
+        if (card.detail) {
+          doc.setFontSize(7);
           doc.setFont('helvetica', 'normal');
+          doc.setTextColor(120, 120, 120);
+          doc.text(card.detail, x + 2, summaryY + 24);
         }
-        
-        const amount = t.amount;
-        if (t.type === 'udhar') {
-          totalGiven += amount;
-          doc.setTextColor(dangerColor[0], dangerColor[1], dangerColor[2]);
-        } else {
-          totalReceived += amount;
-          doc.setTextColor(successColor[0], successColor[1], successColor[2]);
-        }
-        
-        doc.text(formatDate(t.date), 25, y);
-        doc.text(t.type === 'udhar' ? 'Given' : 'Received', 55, y);
-        
-        // Truncate long description
-        let desc = t.note || '-';
-        if (desc.length > 20) desc = desc.substring(0, 18) + '...';
-        doc.text(desc, 85, y);
-        
-        doc.text(`₹${amount}`, 170, y, { align: 'right' });
-        
-        y += 8;
       });
-      
-      // Summary
-      y += 10;
-      doc.setDrawColor(200, 200, 200);
-      doc.line(20, y, 190, y);
-      y += 10;
-      
+
+      let y = summaryY + cardHeight + 12;
+      doc.setFontSize(12);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(0, 0, 0);
-      doc.text('Summary:', 20, y);
+      doc.text('Statement Details', margin, y);
+      y += 10;
+
+      addTableHeader(y);
       y += 8;
-      
+
+      let runningBalance = openingBalance;
       doc.setFont('helvetica', 'normal');
-      doc.text(`Total Given:`, 20, y);
-      doc.setTextColor(dangerColor[0], dangerColor[1], dangerColor[2]);
-      doc.text(`₹${totalGiven}`, 100, y);
-      
-      y += 8;
-      doc.setTextColor(0, 0, 0);
-      doc.text(`Total Received:`, 20, y);
-      doc.setTextColor(successColor[0], successColor[1], successColor[2]);
-      doc.text(`₹${totalReceived}`, 100, y);
-      
-      y += 8;
-      doc.setTextColor(0, 0, 0);
-      doc.text(`Net Balance:`, 20, y);
-      doc.setTextColor(customer.balance >= 0 ? dangerColor[0] : successColor[0], 
-                      customer.balance >= 0 ? dangerColor[1] : successColor[1], 
-                      customer.balance >= 0 ? dangerColor[2] : successColor[2]);
+      doc.setFontSize(10);
+
+      if (customerTransactions.length === 0) {
+        doc.text('No transaction entries available.', margin + 2, y);
+        y += 8;
+      }
+
+      customerTransactions.forEach((t) => {
+        const debit = t.type === 'udhar' ? t.amount : 0;
+        const credit = t.type === 'jama' ? t.amount : 0;
+        runningBalance += debit - credit;
+        const content = t.note || '-';
+        const detailLines = doc.splitTextToSize(content, 75);
+        const rowHeight = Math.max(6, detailLines.length * 4);
+
+        if (y + rowHeight + 16 > 285) {
+          addPageHeader();
+          y = 38;
+        }
+
+        doc.setTextColor(0, 0, 0);
+        doc.text(formatDate(t.date), margin + 2, y);
+        doc.text(detailLines, margin + 30, y);
+
+        if (debit) {
+          doc.setTextColor(229, 57, 53);
+          doc.text(formatCurrency(debit), margin + 112, y, { align: 'right' });
+        }
+        if (credit) {
+          doc.setTextColor(46, 196, 182);
+          doc.text(formatCurrency(credit), margin + 137, y, { align: 'right' });
+        }
+
+        doc.setTextColor(0, 0, 0);
+        doc.text(`${formatCurrency(runningBalance)} ${runningBalance >= 0 ? 'Dr' : 'Cr'}`, margin + 165, y, { align: 'right' });
+        y += rowHeight;
+      });
+
+      y += 6;
+      doc.setDrawColor(200, 200, 200);
+      doc.line(margin, y, pageWidth - margin, y);
+      y += 6;
       doc.setFont('helvetica', 'bold');
-      doc.text(`₹${Math.abs(customer.balance)} ${customer.balance >= 0 ? '(To Receive)' : '(To Pay)'}`, 100, y);
-      
-      // Footer
+      doc.setTextColor(0, 0, 0);
+      doc.text('Grand Total', margin + 30, y);
+      doc.text(formatCurrency(totalDebit), margin + 112, y, { align: 'right' });
+      doc.text(formatCurrency(totalCredit), margin + 137, y, { align: 'right' });
+      doc.text(`${formatCurrency(customer.balance)} ${netBalanceLabel}`, margin + 165, y, { align: 'right' });
+
       const totalPages = doc.internal.getNumberOfPages();
       for (let i = 1; i <= totalPages; i++) {
         doc.setPage(i);
         doc.setFontSize(8);
-        doc.setTextColor(150, 150, 150);
-        doc.text(`Generated on ${new Date().toLocaleDateString()} - Page ${i} of ${totalPages}`, 105, 290, { align: 'center' });
+        doc.setTextColor(120, 120, 120);
+        doc.text(`Generated on ${new Date().toLocaleDateString()} - Page ${i} of ${totalPages}`, pageWidth / 2, 295, { align: 'center' });
       }
-      
-      doc.save(`${customer.name.replace(/\s+/g, '_')}_Khata.pdf`);
+
+      doc.save(`${customer.name.replace(/\s+/g, '_')}_statement.pdf`);
       showToast(currentLanguage === 'hi' ? 'PDF डाउनलोड हो रहा है' : 'PDF is downloading');
     }
 
@@ -1795,7 +1805,7 @@
       printWindow.document.write(`
         <html>
           <head>
-            <title>${customer.name} - Khata Statement</title>
+            <title>${customer.name} - KHATA MITRA</title>
             <style>
               body { font-family: Arial, sans-serif; padding: 20px; }
               .header { background: #6a1b9a; color: white; padding: 20px; text-align: center; }
@@ -1811,7 +1821,7 @@
           </head>
           <body>
             <div class="header">
-              <h1>Khata Statement</h1>
+              <h1>KHATA MITRA</h1>
             </div>
             
             <div class="info">

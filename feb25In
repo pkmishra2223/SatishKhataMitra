@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Khata Mitra</title>
+<title>KHATA MITRA</title>
 
 <style>
 body{
@@ -41,7 +41,7 @@ button{
 
 <body>
 
-<h1>📒 Khata Mitra</h1>
+<h1>📒 KHATA MITRA</h1>
 
 <div class="card">
   <input id="customerName" placeholder="Customer Name">

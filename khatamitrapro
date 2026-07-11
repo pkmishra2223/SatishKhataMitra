@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
   <meta name="msvalidate.01" content="6A5216B40BA355ACBFACF5106BAFDD3F" />
-  <title>Khata Mitra Pro 💰</title>
+  <title>KHATA MITRA 💰</title>
   
   <!-- Fonts & Icons -->
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -17,7 +17,7 @@
   <link rel="manifest" href="manifest.json">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Khata Mitra">
+  <meta name="apple-mobile-web-app-title" content="KHATA MITRA">
   <link rel="apple-touch-icon" href="icon-192.png">
   
   <style>
@@ -710,7 +710,7 @@
       <div class="header-top">
         <div class="logo">
           <i class="fas fa-book-open"></i>
-          <h1 id="appTitle">Khata Mitra Pro</h1>
+          <h1 id="appTitle">KHATA MITRA</h1>
         </div>
         <div class="header-actions">
           <div class="lang-toggle">
@@ -1047,7 +1047,7 @@
       });
 
       // Update app title
-      document.getElementById('appTitle').textContent = lang === 'hi' ? 'खाता मित्र प्रो' : 'Khata Mitra Pro';
+      document.getElementById('appTitle').textContent = lang === 'hi' ? 'खाता मित्र प्रो' : 'KHATA MITRA';
       
       // Update placeholders
       document.querySelectorAll('input[placeholder]').forEach(input => {
@@ -1652,7 +1652,7 @@
       doc.setTextColor(255, 255, 255);
       doc.setFontSize(22);
       doc.setFont('helvetica', 'bold');
-      doc.text('Khata Statement', 105, 20, { align: 'center' });
+      doc.text('KHATA MITRA', 105, 20, { align: 'center' });
       
       // Customer Info
       doc.setTextColor(0, 0, 0);
@@ -1802,7 +1802,7 @@
       printWindow.document.write(`
         <html>
           <head>
-            <title>${customer.name} - Khata Statement</title>
+            <title>${customer.name} - KHATA MITRA</title>
             <style>
               body { font-family: Arial, sans-serif; padding: 20px; }
               .header { background: #6a1b9a; color: white; padding: 20px; text-align: center; }
@@ -1818,7 +1818,7 @@
           </head>
           <body>
             <div class="header">
-              <h1>Khata Statement</h1>
+              <h1>KHATA MITRA</h1>
             </div>
             
             <div class="info">

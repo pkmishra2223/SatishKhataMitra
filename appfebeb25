@@ -129,7 +129,7 @@ window.sendReminder = ()=>{
   }
 
   let msg = `🙏 Namaste ${c.name}\n\n`;
-  msg += `Aapka Khata Mitra par balance ₹${c.balance} hai.\n\n`;
+  msg += `Aapka KHATA MITRA par balance ₹${c.balance} hai.\n\n`;
 
   if(c.balance>0){
     msg += "Kripya jaldi payment kare.\n";
@@ -137,7 +137,7 @@ window.sendReminder = ()=>{
     msg += "Aapka khata clear hai 👍\n";
   }
 
-  msg += "\nThanks 🙏\nKhata Mitra App";
+  msg += "\nThanks 🙏\nKHATA MITRA App";
 
   const url = `https://wa.me/91${c.phone}?text=${encodeURIComponent(msg)}`;
 
@@ -159,7 +159,7 @@ window.exportPDF = () => {
 
   doc.setTextColor(255,255,255);
   doc.setFontSize(18);
-  doc.text("Khata Mitra Ledger", 70,15);
+  doc.text("KHATA MITRA Ledger", 70,15);
 
   y = 35;
 

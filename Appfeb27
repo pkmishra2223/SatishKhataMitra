@@ -401,7 +401,7 @@ window.sendReminder = ()=>{
 
   if(!c.phone) return alert("Phone missing");
 
-  let msg = `🙏 Namaste ${c.name}\nBalance ₹${c.balance}\nKhata Mitra`;
+  let msg = `🙏 Namaste ${c.name}\nBalance ₹${c.balance}\nKHATA MITRA`;
 
   window.open(`https://wa.me/91${c.phone}?text=${encodeURIComponent(msg)}`);
 }
