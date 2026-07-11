@@ -21,9 +21,10 @@
     }
 
     :root {
-      --primary: #6a1b9a;
-      --primary-dark: #4a0072;
-      --primary-light: #9c4dcc;
+      /* Indian tricolour inspired palette */
+      --primary: #FF9933; /* saffron */
+      --primary-dark: #138808; /* deep green */
+      --primary-light: #FFF8F0; /* light saffron / off-white */
       --secondary: #ff6b35;
       --success: #2ec4b6;
       --danger: #e53935;
@@ -118,6 +119,31 @@
       text-align: center;
     }
 
+      .customer-card { position: relative; }
+      .customer-delete-btn {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        border: none;
+        background: #e53935;
+        color: white;
+        padding: 6px 8px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 12px;
+      }
+      .customer-delete-btn i { pointer-events: none; }
+      /* Delete confirmation modal */
+      .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 3000; align-items: center; justify-content: center; }
+      .modal.active { display: flex; }
+      .modal-content { background: white; padding: 18px; border-radius: 10px; width: 360px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+      .btn { padding: 8px 12px; border-radius: 6px; border: none; cursor: pointer; }
+      .btn-danger { background: #e53935; color: white; }
+
+      /* Undo toast */
+      .undo-toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 10px 14px; border-radius: 8px; z-index: 4000; display: none; align-items: center; gap: 10px; }
+      .undo-toast.show { display: flex; }
+      .undo-toast button { background: transparent; color: #ffd54f; border: none; cursor: pointer; font-weight: bold; }
     .stat-label {
       font-size: 12px;
       opacity: 0.9;
@@ -707,12 +733,13 @@
         </div>
         <div class="header-actions">
           <div class="lang-toggle">
-            <button class="lang-btn active" onclick="setLanguage('hi')">हिंदी</button>
-            <button class="lang-btn" onclick="setLanguage('en')">ENG</button>
+            <button class="lang-btn" onclick="setLanguage('hi')">हिंदी</button>
+            <button class="lang-btn active" onclick="setLanguage('en')">ENG</button>
           </div>
           <i class="fas fa-bell" onclick="showNotifications()"></i>
           <i class="fas fa-chart-pie" onclick="showAnalytics()"></i>
           <i class="fas fa-moon" onclick="toggleDarkMode()" id="darkModeToggle"></i>
+          <i class="fas fa-trash-alt" title="Trash" onclick="showTrashModal()" style="margin-left:10px"></i>
         </div>
       </div>
       
@@ -1001,8 +1028,38 @@
       <button class="close-btn" style="position: absolute; top: 20px; right: 20px; color: white; font-size: 30px;" onclick="closeZoom()">&times;</button>
     </div>
 
+    <!-- Delete Confirmation Modal -->
+    <div id="deleteConfirmModal" class="modal">
+      <div class="modal-content">
+        <button class="close-btn" style="position:absolute; top:8px; right:8px; font-size:18px; background:transparent; border:none; cursor:pointer;" onclick="hideDeleteModal()">&times;</button>
+        <h3 id="deleteModalTitle">Confirm delete</h3>
+        <p id="deleteModalBody">Are you sure?</p>
+        <div style="text-align: right; margin-top: 12px;">
+          <button onclick="hideDeleteModal()" class="btn" style="margin-right:8px;">Cancel</button>
+          <button id="deleteConfirmBtn" class="btn btn-danger">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Trash Modal -->
+    <div id="trashModal" class="modal">
+      <div class="modal-content" style="width:600px; max-height:70vh; overflow:auto;">
+        <button class="close-btn" style="position:absolute; top:8px; right:8px; font-size:18px; background:transparent; border:none; cursor:pointer;" onclick="hideTrashModal()">&times;</button>
+        <h3 id="trashTitle">Trash</h3>
+        <div id="trashList">
+          <!-- Trash items populated here -->
+        </div>
+      </div>
+    </div>
+
     <!-- Toast Notification -->
     <div class="toast" id="toast"></div>
+
+    <!-- Undo Toast -->
+    <div class="undo-toast" id="undoToast">
+      <div id="undoMessage">Customer deleted</div>
+      <button id="undoBtn">Undo</button>
+    </div>
 
     <!-- Loading Spinner (hidden by default) -->
     <div id="loadingSpinner" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 4000;">
@@ -1017,13 +1074,13 @@
 
   <script>
     // ==================== LANGUAGE SUPPORT ====================
-    let currentLanguage = 'hi'; // Default Hindi
+    let currentLanguage = 'en'; // Default English
 
     function setLanguage(lang) {
       currentLanguage = lang;
       document.querySelectorAll('.lang-btn').forEach(btn => {
         btn.classList.remove('active');
-        if (btn.textContent.includes(lang === 'hi' ? 'हिंदी' : 'ENG')) {
+        if (btn.textContent.includes(lang === 'hi' ? 'ENG' : 'हिंदी')) {
           btn.classList.add('active');
         }
       });
@@ -1056,9 +1113,10 @@
       customers: [],
       transactions: [],
       photos: [], // Store photos with transaction IDs
+      trash: { customers: [], transactions: [], photos: [] },
       settings: {
         darkMode: false,
-        language: 'hi',
+        language: 'en',
         autoReminder: false
       }
     };
@@ -1073,7 +1131,8 @@
           console.error('Error loading data', e);
         }
       }
-      
+      // Ensure trash exists in older data
+      if (!appState.trash) appState.trash = { customers: [], transactions: [], photos: [] };
       // Initialize with demo data if empty
       if (appState.customers.length === 0) {
         initDemoData();
@@ -1160,6 +1219,9 @@
           <div class="customer-balance ${customer.balance >= 0 ? 'balance-positive' : 'balance-negative'}">
             ${customer.balance >= 0 ? '₹' + customer.balance : '-₹' + Math.abs(customer.balance)}
           </div>
+          <button class="customer-delete-btn" onclick="event.stopPropagation(); confirmRemoveCustomer('${customer.id}', '${(customer.name||'').replace("'","\\'")}')" title="Delete customer">
+            <i class="fas fa-trash"></i>
+          </button>
         </div>
       `).join('');
     }
@@ -1202,6 +1264,137 @@
         `;
       }).join('');
     }
+
+      // Confirm and remove customer (modal + undo support)
+      let lastDeleted = null;
+      let undoTimer = null;
+
+      function confirmRemoveCustomer(id, name) {
+        showDeleteModal(id, name);
+      }
+
+      function showDeleteModal(id, name) {
+        const modal = document.getElementById('deleteConfirmModal');
+        document.getElementById('deleteModalTitle').textContent = currentLanguage === 'hi' ? 'हटाने की पुष्टि' : 'Confirm delete';
+        document.getElementById('deleteModalBody').textContent = currentLanguage === 'hi' ? `क्या आप वाकई ${name} को हटाना चाहते हैं? इससे संबंधित सभी लेन-देन भी हट जाएंगे।` : `Are you sure you want to delete ${name}? This will remove all related transactions.`;
+        const btn = document.getElementById('deleteConfirmBtn');
+        btn.onclick = function () { performDeletion(id, name); hideDeleteModal(); };
+        modal.classList.add('active');
+      }
+
+      function hideDeleteModal() {
+        const modal = document.getElementById('deleteConfirmModal');
+        modal.classList.remove('active');
+      }
+
+      function performDeletion(id, name) {
+        // Capture deleted data for undo
+        const deletedCustomer = appState.customers.find(c => c.id === id);
+        const deletedTransactions = appState.transactions.filter(t => t.customerId === id);
+        const deletedPhotos = appState.photos.filter(p => p.customerId === id || p.transactionId === id);
+
+        // Apply deletion (move to trash)
+        appState.customers = appState.customers.filter(c => { if (c.id === id) { appState.trash.customers.push(c); return false } return true });
+        appState.transactions = appState.transactions.filter(t => { if (t.customerId === id) { appState.trash.transactions.push(t); return false } return true });
+        appState.photos = appState.photos.filter(p => { if (p.customerId === id || p.transactionId === id) { appState.trash.photos.push(p); return false } return true });
+        saveData();
+        updateUI();
+
+        // Save for undo
+        lastDeleted = { customer: deletedCustomer, transactions: deletedTransactions, photos: deletedPhotos };
+        showUndoToast(name);
+      }
+
+      function showUndoToast(name) {
+        const undo = document.getElementById('undoToast');
+        document.getElementById('undoMessage').textContent = currentLanguage === 'hi' ? `${name} हटाया गया` : `${name} deleted`;
+        undo.classList.add('show');
+        const btn = document.getElementById('undoBtn');
+        btn.onclick = undoDeletion;
+        // 8 second window
+        if (undoTimer) clearTimeout(undoTimer);
+        undoTimer = setTimeout(() => {
+          undo.classList.remove('show');
+          lastDeleted = null;
+          undoTimer = null;
+        }, 8000);
+      }
+
+      function undoDeletion() {
+        if (!lastDeleted) return;
+        if (lastDeleted.customer) appState.customers.push(lastDeleted.customer);
+        if (lastDeleted.transactions && lastDeleted.transactions.length) appState.transactions.push(...lastDeleted.transactions);
+        if (lastDeleted.photos && lastDeleted.photos.length) appState.photos.push(...lastDeleted.photos);
+        saveData();
+        updateUI();
+        // hide toast
+        const undo = document.getElementById('undoToast');
+        undo.classList.remove('show');
+        if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
+        lastDeleted = null;
+        showToast(currentLanguage === 'hi' ? 'हटाना पूर्ववत किया गया' : 'Deletion undone');
+      }
+
+      // Trash modal functions
+      function showTrashModal() {
+        renderTrashList();
+        document.getElementById('trashModal').classList.add('active');
+      }
+      function hideTrashModal() {
+        document.getElementById('trashModal').classList.remove('active');
+      }
+
+      function renderTrashList() {
+        const container = document.getElementById('trashList');
+        if (!appState.trash) appState.trash = { customers: [], transactions: [], photos: [] };
+        const customers = appState.trash.customers || [];
+        if (customers.length === 0) {
+          container.innerHTML = '<p style="color:var(--gray);">No items in trash</p>';
+          return;
+        }
+        container.innerHTML = customers.map(c => `
+          <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid #eee;">
+            <div>
+              <strong>${c.name}</strong><div style="font-size:12px;color:#666">${c.phone || ''}</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn" onclick="restoreFromTrash('${c.id}')">Restore</button>
+              <button class="btn btn-danger" onclick="purgeFromTrash('${c.id}')">Delete Permanently</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function restoreFromTrash(id) {
+        const c = appState.trash.customers.find(x => x.id === id);
+        if (!c) return;
+        // move back
+        appState.customers.push(c);
+        // move transactions
+        const tx = appState.trash.transactions.filter(t => t.customerId === id);
+        if (tx.length) appState.transactions.push(...tx);
+        // move photos
+        const ph = appState.trash.photos.filter(p => p.customerId === id || p.transactionId === id);
+        if (ph.length) appState.photos.push(...ph);
+        // remove from trash
+        appState.trash.customers = appState.trash.customers.filter(x => x.id !== id);
+        appState.trash.transactions = appState.trash.transactions.filter(t => t.customerId !== id);
+        appState.trash.photos = appState.trash.photos.filter(p => !(p.customerId === id || p.transactionId === id));
+        saveData();
+        updateUI();
+        renderTrashList();
+        showToast(currentLanguage === 'hi' ? 'बहाल किया गया' : 'Restored');
+      }
+
+      function purgeFromTrash(id) {
+        // permanently delete customer from trash
+        appState.trash.customers = appState.trash.customers.filter(x => x.id !== id);
+        appState.trash.transactions = appState.trash.transactions.filter(t => t.customerId !== id);
+        appState.trash.photos = appState.trash.photos.filter(p => !(p.customerId === id || p.transactionId === id));
+        saveData();
+        renderTrashList();
+        showToast(currentLanguage === 'hi' ? 'स्थायी रूप से हटाया गया' : 'Deleted permanently');
+      }
 
     function updateAllTransactions() {
       const container = document.getElementById('allTransactions');
@@ -1252,9 +1445,30 @@
       }).join('');
     }
 
+    function populateReportSelectors() {
+      const monthSelect = document.getElementById('reportMonth');
+      const yearSelect = document.getElementById('reportYear');
+      if (!monthSelect || !yearSelect) return;
+
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const currentMonth = now.getMonth() + 1;
+
+      yearSelect.innerHTML = '';
+      for (let year = currentYear - 1; year <= currentYear + 1; year++) {
+        const option = document.createElement('option');
+        option.value = String(year);
+        option.textContent = String(year);
+        if (year === currentYear) option.selected = true;
+        yearSelect.appendChild(option);
+      }
+
+      monthSelect.value = String(currentMonth);
+    }
+
     function updateReports() {
-      const month = document.getElementById('reportMonth')?.value || '3';
-      const year = document.getElementById('reportYear')?.value || '2024';
+      const month = document.getElementById('reportMonth')?.value || String(new Date().getMonth() + 1);
+      const year = document.getElementById('reportYear')?.value || String(new Date().getFullYear());
       
       const monthlyTransactions = appState.transactions.filter(t => {
         const [y, m] = t.date.split('-');
@@ -1632,6 +1846,7 @@
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ unit: 'mm', format: 'a4' });
       const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
       const margin = 15;
       const contentWidth = pageWidth - margin * 2;
 
@@ -1646,194 +1861,201 @@
         .filter(t => t.type === 'jama')
         .reduce((sum, t) => sum + t.amount, 0);
       const openingBalance = 0;
-      const statementFrom = customerTransactions.length ? formatDate(customerTransactions[0].date) : formatDate(new Date().toISOString().slice(0, 10));
-      const statementTo = customerTransactions.length ? formatDate(customerTransactions[customerTransactions.length - 1].date) : formatDate(new Date().toISOString().slice(0, 10));
+      const statementFrom = customerTransactions.length
+        ? formatDate(customerTransactions[0].date)
+        : formatDate(new Date().toISOString().slice(0, 10));
+      const statementTo = customerTransactions.length
+        ? formatDate(customerTransactions[customerTransactions.length - 1].date)
+        : formatDate(new Date().toISOString().slice(0, 10));
       const netBalanceLabel = customer.balance >= 0 ? 'Dr' : 'Cr';
-      const netBalanceNote = customer.balance >= 0 ? `${customer.name} will give` : `${customer.name} will take`;
 
       function formatCurrency(value) {
-        return `₹${Math.abs(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        return 'Rs ' + Math.abs(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       }
 
-      // Draw a rotated circular stamp with company + director info
-      function drawStamp(pageNum) {
-        try {
-          doc.setPage(pageNum);
-          const sx = pageWidth - margin - 30; // center x of stamp
-          const sy = 70; // center y of stamp
-          const r = 26;
-
-          // Outer circle
-          doc.setLineWidth(1.2);
-          doc.setDrawColor(4, 120, 64);
-          doc.circle(sx, sy, r, 'S');
-
-          // Inner dashed circle (approximate) by drawing several small arcs
-          doc.setLineWidth(0.6);
-          doc.setDrawColor(4, 120, 64);
-          for (let a = 0; a < 360; a += 12) {
-            const a1 = (a * Math.PI) / 180;
-            const a2 = ((a + 6) * Math.PI) / 180;
-            const x1 = sx + (r - 3) * Math.cos(a1);
-            const y1 = sy + (r - 3) * Math.sin(a1);
-            const x2 = sx + (r - 3) * Math.cos(a2);
-            const y2 = sy + (r - 3) * Math.sin(a2);
-            doc.line(x1, y1, x2, y2);
-          }
-
-          // Rotated text - jsPDF supports angle in text options
-          doc.setFontSize(8);
-          doc.setFont('helvetica', 'bold');
-          doc.setTextColor(4, 120, 64);
-          doc.text('R N TOUR AND TRAVELS', sx, sy - 3, { align: 'center', angle: -22 });
-
-          doc.setFontSize(6.5);
-          doc.setFont('helvetica', 'normal');
-          doc.text('Director Satish Kumar', sx, sy + 7, { align: 'center', angle: -22 });
-
-        } catch (e) {
-          console.warn('Stamp draw failed', e);
-        }
-      }
-
-      function addTableHeader(yPos) {
-        doc.setFillColor(240, 240, 240);
-        doc.rect(margin, yPos - 5, contentWidth, 8, 'F');
+      function addHeader() {
+        doc.setFillColor(24, 56, 129);
+        doc.rect(0, 0, pageWidth, 42, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(18);
+        doc.setTextColor(255, 255, 255);
+        doc.text('R N TOUR AND TRAVELS', margin, 14);
         doc.setFontSize(10);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(0, 0, 0);
-        doc.text('Date', margin + 2, yPos);
-        doc.text('Details', margin + 30, yPos);
-        doc.text('Debit(-)', margin + 112, yPos, { align: 'right' });
-        doc.text('Credit(+)', margin + 137, yPos, { align: 'right' });
-        doc.text('Balance', margin + 165, yPos, { align: 'right' });
+        doc.text('Khata Statement', margin, 26);
+        doc.setFontSize(9);
+        doc.text(`Phone: ${customer.phone || 'N/A'}`, margin, 36);
+        doc.text(`Period: ${statementFrom} - ${statementTo}`, pageWidth - margin, 14, { align: 'right' });
+        doc.text(`Generated: ${formatDate(new Date().toISOString().slice(0, 10))}`, pageWidth - margin, 24, { align: 'right' });
       }
 
-      function addPageHeader() {
-        doc.addPage();
-        doc.setFontSize(16);
-        doc.setTextColor(0, 0, 0);
-        doc.setFont('helvetica', 'bold');
-        doc.text('Statement Continued', margin, 20);
-        addTableHeader(30);
+      function addSummaryCards(startY) {
+        const cardWidth = (contentWidth - 9) / 4;
+        const cardHeight = 32;
+        const cards = [
+          { label: 'Opening Balance', value: formatCurrency(openingBalance), detail: `(on ${statementFrom})` },
+          { label: 'Total Debit(-)', value: formatCurrency(totalDebit) },
+          { label: 'Total Credit(+)', value: formatCurrency(totalCredit) },
+          { label: 'Net Balance', value: `${formatCurrency(customer.balance)} ${netBalanceLabel}`, detail: '' }
+        ];
+
+        cards.forEach((card, index) => {
+          const x = margin + index * (cardWidth + 3);
+          doc.setFillColor(245, 245, 245);
+          doc.roundedRect(x, startY, cardWidth, cardHeight, 4, 4, 'F');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8);
+          doc.setTextColor(100, 100, 100);
+          doc.text(card.label, x + 3, startY + 9);
+          doc.setFontSize(11);
+          doc.setTextColor(0, 0, 0);
+          doc.text(card.value, x + 3, startY + 21);
+          if (card.detail) {
+            doc.setFontSize(7);
+            doc.setFont('helvetica', 'normal');
+            doc.setTextColor(120, 120, 120);
+            doc.text(card.detail, x + 3, startY + 27);
+          }
+        });
       }
 
-      // Header
-      doc.setFillColor(24, 56, 129);
-      doc.rect(0, 0, pageWidth, 32, 'F');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(18);
-      doc.setTextColor(255, 255, 255);
-      doc.text('R N TOUR AND TRAVELS', margin, 12);
-      doc.setFontSize(10);
-      doc.text('KHATA MITRA', margin, 22);
-      doc.setFontSize(9);
-      doc.text(`Phone: ${customer.phone || 'N/A'}`, margin, 28);
-      doc.text(`Period: ${statementFrom} - ${statementTo}`, pageWidth - margin, 12, { align: 'right' });
-      doc.text(`Generated: ${formatDate(new Date().toISOString().slice(0, 10))}`, pageWidth - margin, 20, { align: 'right' });
-
-      // Add stamp on the first page
-      drawStamp(1);
-
-      // Summary cards
-      const cardWidth = (contentWidth - 10) / 4;
-      const cardHeight = 28;
-      const summaryY = 40;
-      const cards = [
-        { label: 'Opening Balance', value: formatCurrency(openingBalance), detail: `(on ${statementFrom})` },
-        { label: 'Total Debit(-)', value: formatCurrency(totalDebit) },
-        { label: 'Total Credit(+)', value: formatCurrency(totalCredit) },
-        { label: 'Net Balance', value: `${formatCurrency(customer.balance)} ${netBalanceLabel}`, detail: netBalanceNote }
-      ];
-
-      cards.forEach((card, index) => {
-        const x = margin + index * (cardWidth + 3);
-        doc.setFillColor(247, 247, 247);
-        doc.roundedRect(x, summaryY, cardWidth, cardHeight, 3, 3, 'F');
+      function addPageFooter(pageNum, totalPages) {
+        doc.setFont('helvetica', 'normal');
         doc.setFontSize(8);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(80, 80, 80);
-        doc.text(card.label, x + 2, summaryY + 8);
-        doc.setFontSize(11);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(0, 0, 0);
-        doc.text(card.value, x + 2, summaryY + 18);
-        if (card.detail) {
-          doc.setFontSize(7);
-          doc.setFont('helvetica', 'normal');
-          doc.setTextColor(120, 120, 120);
-          doc.text(card.detail, x + 2, summaryY + 24);
-        }
-      });
-
-      let y = summaryY + cardHeight + 12;
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(0, 0, 0);
-      doc.text('Statement Details', margin, y);
-      y += 10;
-
-      addTableHeader(y);
-      y += 8;
-
-      let runningBalance = openingBalance;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
-
-      if (customerTransactions.length === 0) {
-        doc.text('No transaction entries available.', margin + 2, y);
-        y += 8;
+        doc.setTextColor(120, 120, 120);
+        doc.text(`Generated on ${new Date().toLocaleDateString()} - Page ${pageNum} of ${totalPages}`, pageWidth / 2, pageHeight - 8, { align: 'center' });
       }
 
-      customerTransactions.forEach((t) => {
+      function drawSeal(pageNum) {
+        doc.setPage(pageNum);
+        const centerX = pageWidth - margin - 35;
+        const centerY = pageHeight - margin - 35;
+        const radius = 32;
+
+        doc.setDrawColor(4, 120, 64);
+        doc.setLineWidth(1.4);
+        doc.circle(centerX, centerY, radius, 'S');
+        doc.setLineWidth(0.8);
+        for (let angle = 0; angle < 360; angle += 12) {
+          const a1 = (angle * Math.PI) / 180;
+          const a2 = ((angle + 5) * Math.PI) / 180;
+          const x1 = centerX + (radius - 3) * Math.cos(a1);
+          const y1 = centerY + (radius - 3) * Math.sin(a1);
+          const x2 = centerX + (radius - 3) * Math.cos(a2);
+          const y2 = centerY + (radius - 3) * Math.sin(a2);
+          doc.line(x1, y1, x2, y2);
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(4, 120, 64);
+        doc.text('R N TOUR AND TRAVELS', centerX, centerY - 2, { align: 'center' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(6);
+        doc.text('Director Satish Kumar', centerX, centerY + 6, { align: 'center' });
+      }
+
+      // Build rows for autoTable
+      let runningBalance = openingBalance;
+      const rows = [];
+      customerTransactions.forEach(t => {
         const debit = t.type === 'udhar' ? t.amount : 0;
         const credit = t.type === 'jama' ? t.amount : 0;
         runningBalance += debit - credit;
-        const content = t.note || '-';
-        const detailLines = doc.splitTextToSize(content, 75);
-        const rowHeight = Math.max(6, detailLines.length * 4);
-
-        if (y + rowHeight + 16 > 285) {
-          addPageHeader();
-          y = 38;
-        }
-
-        doc.setTextColor(0, 0, 0);
-        doc.text(formatDate(t.date), margin + 2, y);
-        doc.text(detailLines, margin + 30, y);
-
-        if (debit) {
-          doc.setTextColor(229, 57, 53);
-          doc.text(formatCurrency(debit), margin + 112, y, { align: 'right' });
-        }
-        if (credit) {
-          doc.setTextColor(46, 196, 182);
-          doc.text(formatCurrency(credit), margin + 137, y, { align: 'right' });
-        }
-
-        doc.setTextColor(0, 0, 0);
-        doc.text(`${formatCurrency(runningBalance)} ${runningBalance >= 0 ? 'Dr' : 'Cr'}`, margin + 165, y, { align: 'right' });
-        y += rowHeight;
+        rows.push([
+          formatDate(t.date),
+          t.note || '-',
+          debit ? formatCurrency(debit) : '-',
+          credit ? formatCurrency(credit) : '-',
+          `${formatCurrency(runningBalance)} ${runningBalance >= 0 ? 'Dr' : 'Cr'}`
+        ]);
       });
 
-      y += 6;
+      addHeader();
+      addSummaryCards(50);
+
+      const startY = 50 + 32 + 18;
+
+      // Use jsPDF-AutoTable for the statement table
+      // Calculate column widths so table fits exactly within contentWidth
+      const desired = {
+        date: 30,
+        debit: 50,
+        credit: 50,
+        balance: 60
+      };
+      const minDetailsWidth = 40;
+
+      // Sum of fixed columns
+      const fixedSum = desired.date + desired.debit + desired.credit + desired.balance;
+      let detailsWidth = contentWidth - fixedSum;
+
+      if (detailsWidth < minDetailsWidth) {
+        // scale down numeric columns proportionally to free space for details
+        const totalNumeric = desired.date + desired.debit + desired.credit + desired.balance;
+        const availableForNumeric = contentWidth - minDetailsWidth;
+        const scale = availableForNumeric / totalNumeric;
+        desired.date = Math.max(24, Math.floor(desired.date * scale));
+        desired.debit = Math.max(30, Math.floor(desired.debit * scale));
+        desired.credit = Math.max(30, Math.floor(desired.credit * scale));
+        desired.balance = Math.max(36, Math.floor(desired.balance * scale));
+        detailsWidth = contentWidth - (desired.date + desired.debit + desired.credit + desired.balance);
+      }
+
+      // Final safe widths
+      const dateColWidth = desired.date;
+      const debitColWidth = desired.debit;
+      const creditColWidth = desired.credit;
+      const balanceColWidth = desired.balance;
+      const safeDetailsWidth = Math.max(minDetailsWidth, detailsWidth);
+
+      doc.autoTable({
+        startY: startY,
+        head: [['Date', 'Details', 'Debit(-)', 'Credit(+)', 'Balance']],
+        body: rows,
+        styles: { font: 'helvetica', fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
+        headStyles: { fillColor: [245, 245, 245], textColor: 0, fontStyle: 'bold' },
+        bodyStyles: { valign: 'top' },
+        columnStyles: {
+          0: { cellWidth: dateColWidth },
+          1: { cellWidth: safeDetailsWidth },
+          2: { halign: 'right', cellWidth: debitColWidth },
+          3: { halign: 'right', cellWidth: creditColWidth },
+          4: { halign: 'right', cellWidth: balanceColWidth }
+        },
+        theme: 'grid',
+        margin: { left: margin, right: margin, bottom: 90 },
+        tableWidth: contentWidth
+      });
+
+      // Totals line placed after the table
+      let finalY = doc.lastAutoTable ? doc.lastAutoTable.finalY + 10 : startY + 80;
       doc.setDrawColor(200, 200, 200);
-      doc.line(margin, y, pageWidth - margin, y);
-      y += 6;
+      doc.line(margin, finalY, pageWidth - margin, finalY);
+      finalY += 8;
       doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
       doc.setTextColor(0, 0, 0);
-      doc.text('Grand Total', margin + 30, y);
-      doc.text(formatCurrency(totalDebit), margin + 112, y, { align: 'right' });
-      doc.text(formatCurrency(totalCredit), margin + 137, y, { align: 'right' });
-      doc.text(`${formatCurrency(customer.balance)} ${netBalanceLabel}`, margin + 165, y, { align: 'right' });
+
+      // Compute cumulative x positions for columns to align totals exactly under cells
+      const xPositions = {
+        dateRight: margin + dateColWidth,
+        detailsRight: margin + dateColWidth + safeDetailsWidth,
+        debitRight: margin + dateColWidth + safeDetailsWidth + debitColWidth,
+        creditRight: margin + dateColWidth + safeDetailsWidth + debitColWidth + creditColWidth,
+        balanceRight: margin + dateColWidth + safeDetailsWidth + debitColWidth + creditColWidth + balanceColWidth
+      };
+
+      doc.text('Grand Total', margin + 30, finalY);
+      doc.text(formatCurrency(totalDebit), xPositions.debitRight - 2, finalY, { align: 'right' });
+      doc.text(formatCurrency(totalCredit), xPositions.creditRight - 2, finalY, { align: 'right' });
+      doc.text(`${formatCurrency(customer.balance)} ${netBalanceLabel}`, xPositions.balanceRight - 2, finalY, { align: 'right' });
 
       const totalPages = doc.internal.getNumberOfPages();
-      for (let i = 1; i <= totalPages; i++) {
-        doc.setPage(i);
-        doc.setFontSize(8);
-        doc.setTextColor(120, 120, 120);
-        doc.text(`Generated on ${new Date().toLocaleDateString()} - Page ${i} of ${totalPages}`, pageWidth / 2, 295, { align: 'center' });
+      for (let page = 1; page <= totalPages; page++) {
+        addPageFooter(page, totalPages);
       }
+
+      // Draw the seal on the last page after reserving bottom margin so it won't overlap table
+      drawSeal(totalPages);
 
       doc.save(`${customer.name.replace(/\s+/g, '_')}_statement.pdf`);
       showToast(currentLanguage === 'hi' ? 'PDF डाउनलोड हो रहा है' : 'PDF is downloading');
@@ -1852,7 +2074,7 @@
             <title>${customer.name} - KHATA MITRA</title>
             <style>
               body { font-family: Arial, sans-serif; padding: 20px; }
-              .header { background: #6a1b9a; color: white; padding: 20px; text-align: center; }
+              .header { background: linear-gradient(90deg, #FF9933 0%, #FFFFFF 50%, #138808 100%); color: white; padding: 20px; text-align: center; }
               .info { margin: 20px 0; }
               .balance { padding: 15px; border-radius: 10px; color: white; margin: 20px 0; }
               table { width: 100%; border-collapse: collapse; margin: 20px 0; }
@@ -2006,6 +2228,9 @@
     document.addEventListener('DOMContentLoaded', () => {
       loadData();
       
+      populateReportSelectors();
+      updateReports();
+
       // Set up event listeners
       document.getElementById('reportMonth').addEventListener('change', updateReports);
       document.getElementById('reportYear').addEventListener('change', updateReports);
@@ -2037,6 +2262,7 @@
 
   <!-- jsPDF for PDF export -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
   
   <!-- Service Worker for PWA -->
   <script>
