@@ -906,22 +906,26 @@
     <div class="modal" id="addCustomerModal">
       <div class="modal-content">
         <div class="modal-header">
-          <h3 data-hi="नया ग्राहक" data-en="New Customer">नया ग्राहक</h3>
+          <h3 data-hi="नया ग्राहक" data-en="New Customer">New Customer</h3>
           <button class="close-btn" onclick="closeModal('addCustomerModal')">&times;</button>
         </div>
         <div class="form-group">
-          <label data-hi="नाम *" data-en="Name *">नाम *</label>
-          <input type="text" id="newCustomerName" class="form-control" placeholder="ग्राहक का नाम">
+          <label data-hi="नाम *" data-en="Name *">Name *</label>
+          <input type="text" id="newCustomerName" class="form-control" placeholder="Customer Name">
         </div>
         <div class="form-group">
-          <label data-hi="फोन नंबर" data-en="Phone Number">फोन नंबर</label>
+          <label data-hi="फोन नंबर" data-en="Phone Number">Phone Number</label>
           <input type="tel" id="newCustomerPhone" class="form-control" placeholder="9876543210">
         </div>
         <div class="form-group">
-          <label data-hi="पता" data-en="Address">पता</label>
-          <textarea id="newCustomerAddress" class="form-control" rows="2" placeholder="पता"></textarea>
+          <label data-hi="ईमेल" data-en="Email">Email</label>
+          <input type="email" id="newCustomerEmail" class="form-control" placeholder="customer@example.com">
         </div>
-        <button class="btn btn-primary" onclick="addCustomer()" data-hi="ग्राहक जोड़ें" data-en="Add Customer">ग्राहक जोड़ें</button>
+        <div class="form-group">
+          <label data-hi="पता" data-en="Address">Address</label>
+          <textarea id="newCustomerAddress" class="form-control" rows="2" placeholder="Address"></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="addCustomer()" data-hi="ग्राहक जोड़ें" data-en="Add Customer">Add Customer</button>
       </div>
     </div>
 
@@ -1673,6 +1677,7 @@
     function addCustomer() {
       const name = document.getElementById('newCustomerName').value.trim();
       const phone = document.getElementById('newCustomerPhone').value.trim();
+      const email = document.getElementById('newCustomerEmail').value.trim();
       const address = document.getElementById('newCustomerAddress').value.trim();
       
       if (!name) {
@@ -1684,6 +1689,7 @@
         id: Date.now().toString(),
         name,
         phone,
+        email,
         address,
         balance: 0,
         createdAt: new Date().toISOString()
@@ -1699,6 +1705,7 @@
       // Clear form
       document.getElementById('newCustomerName').value = '';
       document.getElementById('newCustomerPhone').value = '';
+      document.getElementById('newCustomerEmail').value = '';
       document.getElementById('newCustomerAddress').value = '';
     }
 
@@ -1867,6 +1874,13 @@
       const statementTo = customerTransactions.length
         ? formatDate(customerTransactions[customerTransactions.length - 1].date)
         : formatDate(new Date().toISOString().slice(0, 10));
+      
+      // Get the month and year from the date
+      const currentDate = new Date();
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'];
+      const monthYear = monthNames[currentDate.getMonth()] + ' ' + currentDate.getFullYear();
+      
       const netBalanceLabel = customer.balance >= 0 ? 'Dr' : 'Cr';
 
       function formatCurrency(value) {
@@ -1874,45 +1888,51 @@
       }
 
       function addHeader() {
+        // Add month and year at the top
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(16);
+        doc.setTextColor(0, 0, 0);
+        doc.text(monthYear, margin, 12);
+        
         doc.setFillColor(24, 56, 129);
-        doc.rect(0, 0, pageWidth, 42, 'F');
+        doc.rect(0, 18, pageWidth, 42, 'F');
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(18);
         doc.setTextColor(255, 255, 255);
-        doc.text('R N TOUR AND TRAVELS', margin, 14);
+        doc.text('R N TOUR & TRAVELS', margin, 32);
         doc.setFontSize(10);
-        doc.text('Khata Statement', margin, 26);
+        doc.text('Khata Statement', margin, 44);
         doc.setFontSize(9);
-        doc.text(`Phone: ${customer.phone || 'N/A'}`, margin, 36);
-        doc.text(`Period: ${statementFrom} - ${statementTo}`, pageWidth - margin, 14, { align: 'right' });
-        doc.text(`Generated: ${formatDate(new Date().toISOString().slice(0, 10))}`, pageWidth - margin, 24, { align: 'right' });
+        doc.text('Phone: +91 9598282877', margin, 54);
+        doc.text(`Period: ${statementFrom} - ${statementTo}`, pageWidth - margin, 32, { align: 'right' });
+        doc.text(`Generated: ${formatDate(new Date().toISOString().slice(0, 10))}`, pageWidth - margin, 42, { align: 'right' });
       }
 
       function addSummaryCards(startY) {
         const cardWidth = (contentWidth - 9) / 4;
         const cardHeight = 32;
         const cards = [
-          { label: 'Opening Balance', value: formatCurrency(openingBalance), detail: `(on ${statementFrom})` },
-          { label: 'Total Debit(-)', value: formatCurrency(totalDebit) },
-          { label: 'Total Credit(+)', value: formatCurrency(totalCredit) },
-          { label: 'Net Balance', value: `${formatCurrency(customer.balance)} ${netBalanceLabel}`, detail: '' }
+          { label: 'Opening Balance', value: formatCurrency(openingBalance), detail: `(on ${statementFrom})`, color: [200, 200, 200] },
+          { label: 'Total Debit(-)', value: formatCurrency(totalDebit), detail: '', color: [220, 53, 69] }, // Red
+          { label: 'Total Credit(+)', value: formatCurrency(totalCredit), detail: '', color: [46, 196, 182] }, // Green
+          { label: 'Net Balance', value: `${formatCurrency(customer.balance)} ${netBalanceLabel}`, detail: '', color: customer.balance >= 0 ? [220, 53, 69] : [46, 196, 182] }
         ];
 
         cards.forEach((card, index) => {
           const x = margin + index * (cardWidth + 3);
-          doc.setFillColor(245, 245, 245);
+          doc.setFillColor(...card.color);
           doc.roundedRect(x, startY, cardWidth, cardHeight, 4, 4, 'F');
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(8);
-          doc.setTextColor(100, 100, 100);
+          doc.setTextColor(255, 255, 255);
           doc.text(card.label, x + 3, startY + 9);
           doc.setFontSize(11);
-          doc.setTextColor(0, 0, 0);
+          doc.setTextColor(255, 255, 255);
           doc.text(card.value, x + 3, startY + 21);
           if (card.detail) {
             doc.setFontSize(7);
             doc.setFont('helvetica', 'normal');
-            doc.setTextColor(120, 120, 120);
+            doc.setTextColor(255, 255, 255);
             doc.text(card.detail, x + 3, startY + 27);
           }
         });
@@ -1922,13 +1942,17 @@
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8);
         doc.setTextColor(120, 120, 120);
+        
+        // Footer with company info
+        doc.text('R N TOUR & TRAVELS', pageWidth / 2, pageHeight - 18, { align: 'center' });
+        doc.text('Phone: +91 9598282877', pageWidth / 2, pageHeight - 14, { align: 'center' });
         doc.text(`Generated on ${new Date().toLocaleDateString()} - Page ${pageNum} of ${totalPages}`, pageWidth / 2, pageHeight - 8, { align: 'center' });
       }
 
       function drawSeal(pageNum) {
         doc.setPage(pageNum);
         const centerX = pageWidth - margin - 35;
-        const centerY = pageHeight - margin - 35;
+        const centerY = pageHeight - 50;
         const radius = 32;
 
         doc.setDrawColor(4, 120, 64);
@@ -1947,7 +1971,7 @@
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8);
         doc.setTextColor(4, 120, 64);
-        doc.text('R N TOUR AND TRAVELS', centerX, centerY - 2, { align: 'center' });
+        doc.text('R N TOUR & TRAVELS', centerX, centerY - 2, { align: 'center' });
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6);
         doc.text('Director Satish Kumar', centerX, centerY + 6, { align: 'center' });
@@ -1960,6 +1984,10 @@
         const debit = t.type === 'udhar' ? t.amount : 0;
         const credit = t.type === 'jama' ? t.amount : 0;
         runningBalance += debit - credit;
+        
+        // Set row background color - green for credit, red for debit
+        const rowColor = t.type === 'udhar' ? [255, 240, 240] : [240, 255, 240]; // Light red or light green
+        
         rows.push([
           formatDate(t.date),
           t.note || '-',
@@ -1970,12 +1998,10 @@
       });
 
       addHeader();
-      addSummaryCards(50);
+      addSummaryCards(64);
 
-      const startY = 50 + 32 + 18;
+      const startY = 64 + 32 + 18;
 
-      // Use jsPDF-AutoTable for the statement table
-      // Calculate column widths so table fits exactly within contentWidth
       const desired = {
         date: 30,
         debit: 50,
@@ -1984,12 +2010,10 @@
       };
       const minDetailsWidth = 40;
 
-      // Sum of fixed columns
       const fixedSum = desired.date + desired.debit + desired.credit + desired.balance;
       let detailsWidth = contentWidth - fixedSum;
 
       if (detailsWidth < minDetailsWidth) {
-        // scale down numeric columns proportionally to free space for details
         const totalNumeric = desired.date + desired.debit + desired.credit + desired.balance;
         const availableForNumeric = contentWidth - minDetailsWidth;
         const scale = availableForNumeric / totalNumeric;
@@ -2000,7 +2024,6 @@
         detailsWidth = contentWidth - (desired.date + desired.debit + desired.credit + desired.balance);
       }
 
-      // Final safe widths
       const dateColWidth = desired.date;
       const debitColWidth = desired.debit;
       const creditColWidth = desired.credit;
@@ -2012,17 +2035,17 @@
         head: [['Date', 'Details', 'Debit(-)', 'Credit(+)', 'Balance']],
         body: rows,
         styles: { font: 'helvetica', fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
-        headStyles: { fillColor: [245, 245, 245], textColor: 0, fontStyle: 'bold' },
+        headStyles: { fillColor: [52, 73, 94], textColor: 255, fontStyle: 'bold' },
         bodyStyles: { valign: 'top' },
         columnStyles: {
           0: { cellWidth: dateColWidth },
           1: { cellWidth: safeDetailsWidth },
-          2: { halign: 'right', cellWidth: debitColWidth },
-          3: { halign: 'right', cellWidth: creditColWidth },
+          2: { halign: 'right', cellWidth: debitColWidth, textColor: [220, 53, 69] }, // Red for debit
+          3: { halign: 'right', cellWidth: creditColWidth, textColor: [46, 196, 182] }, // Green for credit
           4: { halign: 'right', cellWidth: balanceColWidth }
         },
         theme: 'grid',
-        margin: { left: margin, right: margin, bottom: 90 },
+        margin: { left: margin, right: margin, bottom: 110 },
         tableWidth: contentWidth
       });
 
@@ -2035,7 +2058,6 @@
       doc.setFontSize(9);
       doc.setTextColor(0, 0, 0);
 
-      // Compute cumulative x positions for columns to align totals exactly under cells
       const xPositions = {
         dateRight: margin + dateColWidth,
         detailsRight: margin + dateColWidth + safeDetailsWidth,
@@ -2045,8 +2067,11 @@
       };
 
       doc.text('Grand Total', margin + 30, finalY);
+      doc.setTextColor(220, 53, 69); // Red for debit
       doc.text(formatCurrency(totalDebit), xPositions.debitRight - 2, finalY, { align: 'right' });
+      doc.setTextColor(46, 196, 182); // Green for credit
       doc.text(formatCurrency(totalCredit), xPositions.creditRight - 2, finalY, { align: 'right' });
+      doc.setTextColor(0, 0, 0);
       doc.text(`${formatCurrency(customer.balance)} ${netBalanceLabel}`, xPositions.balanceRight - 2, finalY, { align: 'right' });
 
       const totalPages = doc.internal.getNumberOfPages();
@@ -2054,11 +2079,10 @@
         addPageFooter(page, totalPages);
       }
 
-      // Draw the seal on the last page after reserving bottom margin so it won't overlap table
       drawSeal(totalPages);
 
       doc.save(`${customer.name.replace(/\s+/g, '_')}_statement.pdf`);
-      showToast(currentLanguage === 'hi' ? 'PDF डाउनलोड हो रहा है' : 'PDF is downloading');
+      showToast(currentLanguage === 'hi' ? 'PDF डाउनलोड हो रहा है' : 'PDF downloading');
     }
 
     function printCustomerDetail() {
